@@ -95,4 +95,29 @@ function loadCommonWords({ minLength }) {
     .filter((word) => dictionary.has(word) && isSayable(word));
 }
 
-module.exports = { couldBecomeSayable, isSayable, loadCommonWords };
+const ALPHABET = 'abcdefghijklmnopqrstuvwxyz';
+
+function oneLetterInsertions(word) {
+  const variants = new Set();
+  for (let index = 0; index <= word.length; index += 1) {
+    for (const letter of ALPHABET) {
+      variants.add(word.slice(0, index) + letter + word.slice(index));
+    }
+  }
+  return variants;
+}
+
+function loadNearWords(realWords, { minBaseLength }) {
+  const realWordSet = new Set(realWords);
+  const nearWords = new Map();
+  realWords.forEach((base, rank) => {
+    if (base.length < minBaseLength) return;
+    for (const variant of oneLetterInsertions(base)) {
+      if (realWordSet.has(variant) || nearWords.has(variant)) continue;
+      nearWords.set(variant, { word: variant, base, rank });
+    }
+  });
+  return [...nearWords.values()];
+}
+
+module.exports = { couldBecomeSayable, isSayable, loadCommonWords, loadNearWords };
