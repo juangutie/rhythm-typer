@@ -57,6 +57,36 @@ const KEYBOARD_ROWS = [
 
 const COLUMNS_PER_UNIT = 4;
 
+const C4_FREQUENCY = 261.63;
+
+const NOTE_ATTACK_SECONDS = 0.005;
+const NOTE_DURATION_SECONDS = 0.6;
+const NOTE_PEAK_GAIN = 0.3;
+const NOTE_END_GAIN = 0.001;
+
+function semitoneToFrequency(semitone) {
+  return C4_FREQUENCY * 2 ** (semitone / 12);
+}
+
+let audioContext = null;
+
+function playNote(frequency) {
+  audioContext ??= new AudioContext();
+  const startTime = audioContext.currentTime;
+  const oscillator = audioContext.createOscillator();
+  const envelope = audioContext.createGain();
+
+  oscillator.type = 'triangle';
+  oscillator.frequency.value = frequency;
+  envelope.gain.setValueAtTime(0, startTime);
+  envelope.gain.linearRampToValueAtTime(NOTE_PEAK_GAIN, startTime + NOTE_ATTACK_SECONDS);
+  envelope.gain.exponentialRampToValueAtTime(NOTE_END_GAIN, startTime + NOTE_DURATION_SECONDS);
+
+  oscillator.connect(envelope).connect(audioContext.destination);
+  oscillator.start(startTime);
+  oscillator.stop(startTime + NOTE_DURATION_SECONDS);
+}
+
 const keyboard = document.getElementById('keyboard');
 
 const pressableKeys = new Map();
@@ -80,12 +110,71 @@ for (const row of KEYBOARD_ROWS) {
   keyboard.append(rowElement);
 }
 
+const songSelect = document.getElementById('song-select');
+const songText = document.getElementById('song-text');
+
+let songNotes = [];
+let currentNoteIndex = 0;
+
+function showCurrentNote() {
+  songNotes.forEach(({ element }, index) => {
+    element.classList.toggle('is-current', index === currentNoteIndex);
+  });
+}
+
+function loadSong(song) {
+  songText.replaceChildren();
+  songNotes = [];
+  currentNoteIndex = 0;
+
+  for (const { text, notes } of song.phrases) {
+    const phraseElement = document.createElement('div');
+    [...text].forEach((character, index) => {
+      const element = document.createElement('span');
+      element.textContent = character;
+      phraseElement.append(element);
+      songNotes.push({ character, semitone: notes[index], element });
+    });
+    songText.append(phraseElement);
+  }
+
+  showCurrentNote();
+}
+
+function typedCharacter(code) {
+  return code === 'Space' ? ' ' : code.slice('Key'.length).toLowerCase();
+}
+
+function handleTyped(character) {
+  const currentNote = songNotes[currentNoteIndex];
+  if (!currentNote || currentNote.character !== character) return;
+
+  playNote(semitoneToFrequency(currentNote.semitone));
+  currentNoteIndex = (currentNoteIndex + 1) % songNotes.length;
+  showCurrentNote();
+}
+
+const sortedSongs = [...SONGS].sort((first, second) => first.name.localeCompare(second.name));
+
+sortedSongs.forEach(({ name }, index) => {
+  songSelect.add(new Option(name, index));
+});
+
+songSelect.addEventListener('change', () => {
+  loadSong(sortedSongs[songSelect.value]);
+  songSelect.blur();
+});
+
+loadSong(sortedSongs[0]);
+
 document.addEventListener('keydown', (event) => {
   const keyElement = pressableKeys.get(event.code);
   if (!keyElement) return;
 
   event.preventDefault();
   keyElement.classList.add('is-pressed');
+
+  if (!event.repeat) handleTyped(typedCharacter(event.code));
 });
 
 document.addEventListener('keyup', (event) => {

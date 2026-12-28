@@ -24,6 +24,25 @@ body {
   height: 100%;
 }
 
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.song-text {
+  font-size: 2rem;
+  white-space: pre;
+  text-align: center;
+}
+
+.song-text .is-current {
+  background: Mark;
+  color: MarkText;
+}
+
 .keyboard-area {
   display: flex;
   align-items: center;
