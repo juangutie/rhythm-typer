@@ -123,12 +123,19 @@ for (const row of KEYBOARD_ROWS) {
 const songSelect = document.getElementById('song-select');
 const songText = document.getElementById('song-text');
 
+const HOLD_MARK = '-';
+const MIN_HELD_BEATS = 2;
+
 let songNotes = [];
 let currentNoteIndex = 0;
+const heldNoteIndexes = new Map();
 
 function showCurrentNote() {
-  songNotes.forEach(({ element }, index) => {
-    element.classList.toggle('is-current', index === currentNoteIndex);
+  const heldIndexes = new Set(heldNoteIndexes.values());
+  songNotes.forEach(({ element, holdElement }, index) => {
+    const isHeld = heldIndexes.has(index);
+    element.classList.toggle('is-current', index === currentNoteIndex || isHeld);
+    holdElement?.classList.toggle('is-current', isHeld);
   });
 }
 
@@ -136,14 +143,24 @@ function loadSong(song) {
   songText.replaceChildren();
   songNotes = [];
   currentNoteIndex = 0;
+  heldNoteIndexes.clear();
 
-  for (const { text, notes } of song.phrases) {
+  for (const { text, notes, beats } of song.phrases) {
     const phraseElement = document.createElement('div');
     [...text].forEach((character, index) => {
       const element = document.createElement('span');
       element.textContent = character;
       phraseElement.append(element);
-      songNotes.push({ character, semitone: notes[index], element });
+
+      let holdElement = null;
+      if (character !== ' ' && beats[index] >= MIN_HELD_BEATS) {
+        holdElement = document.createElement('span');
+        holdElement.textContent = HOLD_MARK;
+        phraseElement.append(holdElement);
+      }
+
+      const isHeld = beats[index] >= MIN_HELD_BEATS;
+      songNotes.push({ character, semitone: notes[index], element, holdElement, isHeld });
     });
     songText.append(phraseElement);
   }
@@ -161,8 +178,15 @@ function handleTyped(code) {
 
   releaseNote(code);
   heldNotes.set(code, startNote(semitoneToFrequency(currentNote.semitone)));
+
+  if (currentNote.isHeld) heldNoteIndexes.set(code, currentNoteIndex);
   currentNoteIndex = (currentNoteIndex + 1) % songNotes.length;
   showCurrentNote();
+}
+
+function handleReleased(code) {
+  releaseNote(code);
+  if (heldNoteIndexes.delete(code)) showCurrentNote();
 }
 
 const sortedSongs = [...SONGS].sort((first, second) => first.name.localeCompare(second.name));
@@ -190,12 +214,12 @@ document.addEventListener('keydown', (event) => {
 
 document.addEventListener('keyup', (event) => {
   pressableKeys.get(event.code)?.classList.remove('is-pressed');
-  releaseNote(event.code);
+  handleReleased(event.code);
 });
 
 window.addEventListener('blur', () => {
   for (const [code, keyElement] of pressableKeys) {
     keyElement.classList.remove('is-pressed');
-    releaseNote(code);
+    handleReleased(code);
   }
 });
