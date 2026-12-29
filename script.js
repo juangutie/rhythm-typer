@@ -189,10 +189,12 @@ function handleReleased(code) {
   if (heldNoteIndexes.delete(code)) showCurrentNote();
 }
 
+const DEFAULT_SONG_NAME = 'Little Fugue (BWV 578)';
+
 const sortedSongs = [...SONGS].sort((first, second) => first.name.localeCompare(second.name));
 
 sortedSongs.forEach(({ name }, index) => {
-  songSelect.add(new Option(name, index));
+  songSelect.add(new Option(name, index, name === DEFAULT_SONG_NAME, name === DEFAULT_SONG_NAME));
 });
 
 songSelect.addEventListener('change', () => {
@@ -200,7 +202,7 @@ songSelect.addEventListener('change', () => {
   songSelect.blur();
 });
 
-loadSong(sortedSongs[0]);
+loadSong(sortedSongs[songSelect.value]);
 
 document.addEventListener('keydown', (event) => {
   const keyElement = pressableKeys.get(event.code);
