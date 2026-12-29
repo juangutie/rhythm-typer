@@ -19,11 +19,12 @@ function parsePhrase(text) {
   return text.trim().split(/\s+/).map(parseNote);
 }
 
-function melody(name, style, phraseTexts) {
+function melody(name, style, phraseTexts, { isSong = true } = {}) {
   const parsedPhrases = phraseTexts.map(parsePhrase);
   return {
     name,
     style,
+    isSong,
     phrases: parsedPhrases.map((notes) => notes.map(({ pitch }) => pitch)),
     beats: parsedPhrases.map((notes) => notes.map(({ beats }) => beats)),
   };
@@ -172,19 +173,24 @@ const MELODIES = [
     'E4 C4 E4:2',
     'B3 C#4 D4 E4 F#4 D4 F#4 B4 A4 F#4 D4 F#4 A4:2',
   ]),
-  melody('Boogie bass line', BLUES_OR_ROCK, [
-    'A3 C#4 E4 F#4 G4 F#4 E4 C#4',
-    'D4 F#4 A4 B4 C5 B4 A4 F#4',
-  ]),
-  melody('Minor pentatonic rock riff', BLUES_OR_ROCK, [
-    'E4 G4 A4 B4 D5 E5:2',
-    'D5 B4 A4 G4 E4:2',
-    'E4 E4 G4 E4 A4 G4 E4:2',
-  ]),
-  melody('Blues scale lick', BLUES_OR_ROCK, [
-    'A3 C4 D4 D#4 E4 G4 A4:2',
-    'A4 G4 E4 D#4 D4 C4 A3:2',
-  ]),
+  melody(
+    'Boogie bass line',
+    BLUES_OR_ROCK,
+    ['A3 C#4 E4 F#4 G4 F#4 E4 C#4', 'D4 F#4 A4 B4 C5 B4 A4 F#4'],
+    { isSong: false },
+  ),
+  melody(
+    'Minor pentatonic rock riff',
+    BLUES_OR_ROCK,
+    ['E4 G4 A4 B4 D5 E5:2', 'D5 B4 A4 G4 E4:2', 'E4 E4 G4 E4 A4 G4 E4:2'],
+    { isSong: false },
+  ),
+  melody(
+    'Blues scale lick',
+    BLUES_OR_ROCK,
+    ['A3 C4 D4 D#4 E4 G4 A4:2', 'A4 G4 E4 D#4 D4 C4 A3:2'],
+    { isSong: false },
+  ),
   melody('Sakura Sakura', NON_WESTERN, [
     'A4 A4 B4:2 A4 A4 B4:2',
     'A4 B4 C5 B4 A4 B4 A4 F4:2',

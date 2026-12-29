@@ -216,28 +216,6 @@ const SONGS = [
     ],
   },
   {
-    name: 'Boogie bass line',
-    phrases: [
-      { text: 'service ', notes: [-3, 1, 4, 6, 7, 6, 4, 1], beats: [1, 1, 1, 1, 1, 1, 1, 1] },
-      { text: 'service', notes: [2, 6, 9, 11, 12, 11, 9], beats: [1, 1, 1, 1, 1, 1, 1] },
-    ],
-  },
-  {
-    name: 'Minor pentatonic rock riff',
-    phrases: [
-      { text: 'setup ', notes: [4, 7, 9, 11, 14, 16], beats: [1, 1, 1, 1, 1, 2] },
-      { text: 'life ', notes: [14, 11, 9, 7, 4], beats: [1, 1, 1, 1, 2] },
-      { text: 'cchange', notes: [4, 4, 7, 4, 9, 7, 4], beats: [1, 1, 1, 1, 1, 1, 2] },
-    ],
-  },
-  {
-    name: 'Blues scale lick',
-    phrases: [
-      { text: 'wed top', notes: [-3, 0, 2, 3, 4, 7, 9], beats: [1, 1, 1, 1, 1, 1, 2] },
-      { text: ' lounge', notes: [9, 7, 4, 3, 2, 0, -3], beats: [1, 1, 1, 1, 1, 1, 2] },
-    ],
-  },
-  {
     name: 'Sakura Sakura',
     phrases: [
       { text: 'tthee ', notes: [9, 9, 11, 9, 9, 11], beats: [1, 1, 2, 1, 1, 2] },
