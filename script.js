@@ -60,9 +60,8 @@ const COLUMNS_PER_UNIT = 4;
 const C4_FREQUENCY = 261.63;
 
 const NOTE_ATTACK_SECONDS = 0.005;
-const NOTE_DURATION_SECONDS = 0.6;
+const NOTE_RELEASE_SECONDS = 0.08;
 const NOTE_PEAK_GAIN = 0.3;
-const NOTE_END_GAIN = 0.001;
 
 function semitoneToFrequency(semitone) {
   return C4_FREQUENCY * 2 ** (semitone / 12);
@@ -70,7 +69,7 @@ function semitoneToFrequency(semitone) {
 
 let audioContext = null;
 
-function playNote(frequency) {
+function startNote(frequency) {
   audioContext ??= new AudioContext();
   const startTime = audioContext.currentTime;
   const oscillator = audioContext.createOscillator();
@@ -80,11 +79,22 @@ function playNote(frequency) {
   oscillator.frequency.value = frequency;
   envelope.gain.setValueAtTime(0, startTime);
   envelope.gain.linearRampToValueAtTime(NOTE_PEAK_GAIN, startTime + NOTE_ATTACK_SECONDS);
-  envelope.gain.exponentialRampToValueAtTime(NOTE_END_GAIN, startTime + NOTE_DURATION_SECONDS);
 
   oscillator.connect(envelope).connect(audioContext.destination);
   oscillator.start(startTime);
-  oscillator.stop(startTime + NOTE_DURATION_SECONDS);
+
+  return function stopNote() {
+    const releaseTime = Math.max(audioContext.currentTime, startTime + NOTE_ATTACK_SECONDS);
+    envelope.gain.setTargetAtTime(0, releaseTime, NOTE_RELEASE_SECONDS / 4);
+    oscillator.stop(releaseTime + NOTE_RELEASE_SECONDS);
+  };
+}
+
+const heldNotes = new Map();
+
+function releaseNote(code) {
+  heldNotes.get(code)?.();
+  heldNotes.delete(code);
 }
 
 const keyboard = document.getElementById('keyboard');
@@ -145,11 +155,12 @@ function typedCharacter(code) {
   return code === 'Space' ? ' ' : code.slice('Key'.length).toLowerCase();
 }
 
-function handleTyped(character) {
+function handleTyped(code) {
   const currentNote = songNotes[currentNoteIndex];
-  if (!currentNote || currentNote.character !== character) return;
+  if (!currentNote || currentNote.character !== typedCharacter(code)) return;
 
-  playNote(semitoneToFrequency(currentNote.semitone));
+  releaseNote(code);
+  heldNotes.set(code, startNote(semitoneToFrequency(currentNote.semitone)));
   currentNoteIndex = (currentNoteIndex + 1) % songNotes.length;
   showCurrentNote();
 }
@@ -174,15 +185,17 @@ document.addEventListener('keydown', (event) => {
   event.preventDefault();
   keyElement.classList.add('is-pressed');
 
-  if (!event.repeat) handleTyped(typedCharacter(event.code));
+  if (!event.repeat) handleTyped(event.code);
 });
 
 document.addEventListener('keyup', (event) => {
   pressableKeys.get(event.code)?.classList.remove('is-pressed');
+  releaseNote(event.code);
 });
 
 window.addEventListener('blur', () => {
-  for (const keyElement of pressableKeys.values()) {
+  for (const [code, keyElement] of pressableKeys) {
     keyElement.classList.remove('is-pressed');
+    releaseNote(code);
   }
 });
