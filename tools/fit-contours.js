@@ -213,18 +213,20 @@ function render(parts) {
     .join('');
 }
 
-function chartPhrase(notes, parts) {
+function chartPhrase(notes, beats, parts) {
   let text = '';
   const playedNotes = [];
+  const playedBeats = [];
   let noteIndex = 0;
   for (const part of parts) {
     if (part.kind !== 'gap') {
       text += part.kind === 'space' ? SPACE : part.text;
       playedNotes.push(...notes.slice(noteIndex, noteIndex + part.noteCount));
+      playedBeats.push(...beats.slice(noteIndex, noteIndex + part.noteCount));
     }
     noteIndex += part.noteCount;
   }
-  return { text, notes: playedNotes };
+  return { text, notes: playedNotes, beats: playedBeats };
 }
 
 function quote(text) {
@@ -234,7 +236,8 @@ function quote(text) {
 function songsFileContents(charts) {
   const songs = charts.map(({ name, phrases }) => {
     const phraseLines = phrases.map(
-      ({ text, notes }) => `      { text: ${quote(text)}, notes: [${notes.join(', ')}] },`,
+      ({ text, notes, beats }) =>
+        `      { text: ${quote(text)}, notes: [${notes.join(', ')}], beats: [${beats.join(', ')}] },`,
     );
     return [`  {`, `    name: ${quote(name)},`, `    phrases: [`, ...phraseLines, `    ],`, `  },`].join('\n');
   });
@@ -255,9 +258,9 @@ const nameWidth = Math.max(...MELODIES.map(({ name }) => name.length));
 console.log(`Contour from key position, ${WHOLE_PHRASE ? 'across whole phrases' : 'within words'}.`);
 console.log('Repeated notes may repeat the previous letter. Each space is a wildcard note, and one is typed between phrases (shown as ␣).');
 console.log('_ is an unplayed note.\n');
-for (const { name, phrases } of MELODIES) {
+for (const { name, phrases, beats } of MELODIES) {
   const fits = fitSong(phrases, wordsByContour);
-  charts.push({ name, phrases: phrases.map((phrase, index) => chartPhrase(phrase, fits[index].parts)) });
+  charts.push({ name, phrases: phrases.map((phrase, index) => chartPhrase(phrase, beats[index], fits[index].parts)) });
   const parts = fits.flatMap((fit) => fit.parts);
   const wordParts = parts.filter((part) => part.kind === 'word');
   const noteCount = phrases.flat().length;
