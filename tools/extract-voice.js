@@ -6,15 +6,15 @@ const { pitchName } = require('./layouts');
 const { readMidi } = require('./midi');
 
 const DEFAULT_MIDI_PATH = path.join(__dirname, 'data', 'bwv578.mid');
-const BEATS_PER_BAR = 4;
-const BARS_PER_PHRASE = 2;
+const DEFAULT_PHRASE_BEATS = 8;
+const DEFAULT_PHRASE_COUNT = 5;
 const GRID_BEATS = 0.125;
 const SHORTEST_WRITTEN_BEATS = 0.25;
 const RECENT_NOTE_COUNT = 4;
 const MAX_REGISTER_DISTANCE = 9;
+const NOTE_OFFSETS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const TRILL_NOTE_MAX_BEATS = 0.2;
 const TRILL_MAX_GAP_BEATS = 0.05;
-const DEFAULT_BARS = 10;
 const MICROSECONDS_PER_SECOND = 1e6;
 
 const option = (name, fallback) =>
@@ -22,8 +22,18 @@ const option = (name, fallback) =>
 
 const midiPath = option('midi', DEFAULT_MIDI_PATH);
 const trackIndex = Number(option('track', 1));
-const voiceIndex = Number(option('voice', 0));
-const barCount = Number(option('bars', DEFAULT_BARS));
+const voiceOption = option('voice', '0');
+const minPitchOption = option('min-pitch', null);
+const minPitch = minPitchOption === null ? -Infinity : parsePitch(minPitchOption);
+const startBeat = Number(option('start-beat', 0));
+const phraseBeats = Number(option('phrase-beats', DEFAULT_PHRASE_BEATS));
+const phraseCount = Number(option('phrases', DEFAULT_PHRASE_COUNT));
+
+function parsePitch(text) {
+  const match = /^([A-G])(#?)(-?\d)$/.exec(text);
+  if (!match) throw new Error(`Invalid pitch: ${text}`);
+  return NOTE_OFFSETS[match[1]] + (match[2] ? 1 : 0) + (Number(match[3]) - 4) * 12;
+}
 
 function snapToGrid(beats) {
   return Math.round(beats / GRID_BEATS) * GRID_BEATS;
@@ -61,6 +71,22 @@ function mergeTrills(notes) {
 function recentRegister(voice) {
   const recent = voice.slice(-RECENT_NOTE_COUNT);
   return recent.reduce((sum, note) => sum + note.pitch, 0) / recent.length;
+}
+
+function highestVoice(notes) {
+  const highestByStart = new Map();
+  for (const note of notes) {
+    const highest = highestByStart.get(note.start);
+    if (!highest || note.pitch > highest.pitch) highestByStart.set(note.start, note);
+  }
+  const voice = [];
+  for (const note of [...highestByStart.values()].sort((first, second) => first.start - second.start)) {
+    const previous = voice.at(-1);
+    const startsUnderHeldNote =
+      previous && previous.end - note.start >= SHORTEST_WRITTEN_BEATS && previous.pitch > note.pitch;
+    if (!startsUnderHeldNote) voice.push(note);
+  }
+  return voice;
 }
 
 function separateVoices(notes) {
@@ -112,24 +138,30 @@ const unsnappedNotes = midi.tracks[trackIndex].notes.map(({ pitch, startTick, en
   start: startTick / midi.ticksPerQuarter,
   end: endTick / midi.ticksPerQuarter,
 }));
-const notes = mergeTrills(unsnappedNotes).map((note) => ({ ...snapNote(note), trillNotes: note.trillNotes }));
+const notes = mergeTrills(unsnappedNotes.filter((note) => note.pitch >= minPitch)).map((note) => ({ ...snapNote(note), trillNotes: note.trillNotes }));
 
-const phraseBeats = BEATS_PER_BAR * BARS_PER_PHRASE;
-const endBeat = barCount * BEATS_PER_BAR;
+const endBeat = startBeat + phraseBeats * phraseCount;
 
 const voices = separateVoices(notes);
-const voice = expandTrills(voices[voiceIndex]).filter((note) => note.start < endBeat);
+const chosenVoice = voiceOption === 'highest' ? highestVoice(notes) : voices[Number(voiceOption)];
+const voice = expandTrills(chosenVoice).filter((note) => note.start >= startBeat && note.start < endBeat);
 voice.at(-1).end = Math.min(voice.at(-1).end, endBeat);
 
 const phrases = [];
 for (const note of voice) {
-  const phraseIndex = Math.floor(note.start / phraseBeats);
+  const phraseIndex = Math.floor((note.start - startBeat) / phraseBeats);
   (phrases[phraseIndex] ??= []).push(note);
 }
 
+for (const [index, candidate] of voices.entries()) {
+  const inRange = candidate.filter((note) => note.start >= startBeat && note.start < endBeat);
+  if (!inRange.length) continue;
+  const averagePitch = inRange.reduce((sum, note) => sum + note.pitch, 0) / inRange.length;
+  console.error(`voice ${index}: ${inRange.length} notes, average ${pitchName(Math.round(averagePitch))}`);
+}
 console.error(
-  `voice ${voiceIndex} of ${voices.length}: ${voice.length} notes, ${endBeat / BEATS_PER_BAR} bars, ` +
-    `${secondsAtBeat(endBeat, tempos).toFixed(1)} seconds`,
+  `chose voice ${voiceOption}: ${voice.length} notes, ` +
+    `${(secondsAtBeat(endBeat, tempos) - secondsAtBeat(startBeat, tempos)).toFixed(1)} seconds`,
 );
 console.log(
   phrases
