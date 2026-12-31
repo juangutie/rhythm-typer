@@ -47,8 +47,9 @@ function mergeTrills(notes) {
     const isTrillNote = note.end - note.start < TRILL_NOTE_MAX_BEATS;
     if (isTrillNote && trill && note.start - trill.end <= TRILL_MAX_GAP_BEATS) {
       trill.end = note.end;
+      trill.trillNotes.push(note);
     } else if (isTrillNote) {
-      trill = { ...note };
+      trill = { ...note, trillNotes: [note] };
       result.push(trill);
     } else {
       result.push(note);
@@ -86,6 +87,15 @@ function separateVoices(notes) {
   return voices;
 }
 
+function expandTrills(voice) {
+  return voice.flatMap((note) => note.trillNotes?.map(snapNote) ?? [note]);
+}
+
+function snapNote({ pitch, start, end }) {
+  const snappedStart = snapToGrid(start);
+  return { pitch, start: snappedStart, end: Math.max(snappedStart + GRID_BEATS, snapToGrid(end)) };
+}
+
 function formatNote({ pitch, start, end }) {
   const beats = end - start;
   return beats >= 2 ? `${pitchName(pitch)}:${beats}` : pitchName(pitch);
@@ -102,16 +112,13 @@ const unsnappedNotes = midi.tracks[trackIndex].notes.map(({ pitch, startTick, en
   start: startTick / midi.ticksPerQuarter,
   end: endTick / midi.ticksPerQuarter,
 }));
-const notes = mergeTrills(unsnappedNotes).map(({ pitch, start, end }) => {
-  const snappedStart = snapToGrid(start);
-  return { pitch, start: snappedStart, end: Math.max(snappedStart + GRID_BEATS, snapToGrid(end)) };
-});
+const notes = mergeTrills(unsnappedNotes).map((note) => ({ ...snapNote(note), trillNotes: note.trillNotes }));
 
 const phraseBeats = BEATS_PER_BAR * BARS_PER_PHRASE;
 const endBeat = barCount * BEATS_PER_BAR;
 
 const voices = separateVoices(notes);
-const voice = voices[voiceIndex].filter((note) => note.start < endBeat);
+const voice = expandTrills(voices[voiceIndex]).filter((note) => note.start < endBeat);
 voice.at(-1).end = Math.min(voice.at(-1).end, endBeat);
 
 const phrases = [];
